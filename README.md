@@ -17,7 +17,7 @@
   3. **Would You Rather**: Synchronized voting with live compatibility scoring.
   4. **Truth or Dare**: Category-filtered prompts (Romantic, Truth, Dare) with skip safeguards.
 - **Synchronized Video Co-Watching**: Built on `expo-video` with authoritative playback state, millisecond latency compensation, and drift tolerance threshold (< 750ms drift ignored, > 750ms seeks).
-- **"Our Us" Relationship Profile**: Real-time anniversary Days Together counter, shared memories gallery, and affection stats.
+- **Our Story**: Search saved memories by title, note or date. The counter and anniversary countdown use the couple or profile anniversary when available, otherwise the earliest memory date. February 29 anniversaries fall on February 28 in non-leap years. Paired accounts use the existing `shared_memories` table and Supabase Realtime for new entries. Demo entries stay on the device, scoped to the account and space.
 
 ---
 
