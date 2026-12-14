@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data: 'self'; connect-src blob: data: 'self'"
+  />
+  <title>LoveVerse • Avatar Studio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 920px;
+      padding: 24px 18px;
+      color: #342044;
+      background: #fff9fc;
+      font: 16px system-ui;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    strong {
+      color: #c13164;
+      letter-spacing: 3px;
+      font-size: 12px;
+    }
+    h1 {
+      margin: 4px 0;
+      font-size: clamp(26px, 5vw, 40px);
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      border: 0;
+      background: #522a70;
+      color: white;
+      padding: 13px 20px;
+      border-radius: 24px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    p {
+      color: #655873;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    main {
+      margin: 22px 0 16px;
+      position: relative;
+      height: 56vh;
+      min-height: 280px;
+      border: 1px solid #eedbec;
+      border-radius: 26px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 40%, white, #fbe3ec 75%, #eadff6);
+    }
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    section {
+      text-align: center;
+      padding: 15px;
+    }
+    b {
+      font-size: 19px;
+    }
+    #status {
+      overflow-wrap: anywhere;
+      flex: 1;
+      min-width: 150px;
+    }
+    input {
+      accent-color: #bd3867;
+      vertical-align: middle;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <header>
+    <div>
+      <strong>LOVEVERSE</strong>
+      <h1>Avatar Studio</h1>
+    </div>
+    <button id="choose">Open model</button><input hidden id="file" type="file" accept=".glb,.k2d" />
+  </header>
+  <main>
+    <section>
+      <b>Bring your character to life</b>
+      <p>Choose a TRELLIS Studio .glb<br />or a Live2D Forge .k2d</p>
+    </section>
+  </main>
+  <footer>
+    <p role="status" id="status">Preview files locally. Nothing is uploaded.</p>
+    <label hidden id="light"
+      >Light angle <input type="range" min="-180" max="180" value="45"
+    /></label>
+    <button hidden id="flat">Flat preview</button><button hidden id="reset">Close model</button>
+  </footer>
+  <script type="module" src="./viewer.js"></script>
+</html>
