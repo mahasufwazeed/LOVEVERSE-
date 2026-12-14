@@ -37,6 +37,27 @@
 
 ---
 
+## 🏠 3D World (vertical slice): quick start on Windows
+
+Requires Node.js 23.6+ (the world server uses Node's built-in TypeScript support).
+
+```
+setup.cmd              (once: installs dependencies)
+start-loveverse.cmd    (starts the world server + web app, opens http://localhost:8081)
+stop-loveverse.cmd     (stops both)
+```
+
+Open the URL twice (two tabs or two devices on your network): choose
+**Preview Our World • Alex & Emma** in one and **Join the demo as Emma** in the
+other, then open the 💞 wheel to hug, kiss, dance, sit or sleep together.
+Logs are in `.loveverse/logs`. Details: [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md),
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md),
+[docs/ANIMATION_SYSTEM.md](docs/ANIMATION_SYSTEM.md), [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md),
+[docs/PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md), [docs/TEST_REPORT.md](docs/TEST_REPORT.md),
+[docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md), [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+---
+
 ## 📦 Getting Started
 
 ### 1. Prerequisites

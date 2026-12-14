@@ -62,7 +62,7 @@ export default function Index() {
   // If authenticated & paired, render the full tabbed LoveVerse experience
   return (
     <View style={styles.webWrapper}>
-      <View style={styles.mainContainer}>
+      <View style={[styles.mainContainer, activeTab === 'world' && styles.mainContainerWide]}>
         {/* Content Area */}
         <View style={styles.contentArea}>
           {activeTab === 'world' && <WorldScreen />}
@@ -135,6 +135,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     width: '100%',
     maxWidth: 880,
+  },
+  mainContainerWide: {
+    // the 3D world uses the whole window; other tabs keep the reading width
+    maxWidth: '100%',
   },
   contentArea: {
     flex: 1,

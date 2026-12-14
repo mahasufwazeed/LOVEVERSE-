@@ -12,7 +12,9 @@
     "preweb": "npm run studio:prepare",
     "build:web": "expo export -p web",
     "migrate": "node scripts/migrate.js",
-    "test": "jest"
+    "test": "jest",
+    "typecheck:engine": "tsc -p tsconfig.engine.json",
+    "world-server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/world-server.mts"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
@@ -44,12 +46,14 @@
     "react-native-web": "^0.21.4",
     "react-native-worklets": "^0.13.0",
     "three": "^0.186.1",
+    "ws": "^7.5.15",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "~19.1.10",
+    "@types/ws": "^7.4.7",
     "babel-preset-expo": "~54.0.12",
     "jest": "^30.5.2",
     "pg": "^8.23.1",
