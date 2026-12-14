@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { RoomCreator3D } from '../../components/world/RoomCreator3D';
 import { UnrealRenderLauncher } from '../../components/world/UnrealRenderLauncher';
@@ -12,6 +13,10 @@ import { useRoomStore } from '../../stores/roomStore';
 import { useWorldStore } from '../../stores/worldStore';
 
 export default function Render3DScreen() {
+  const studioUrl = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? new URL('/studio/index.html', window.location.origin).href
+    : process.env.EXPO_PUBLIC_AVATAR_STUDIO_URL;
+  const canPreview = Platform.OS === 'web' || /^https:\/\//i.test(studioUrl ?? '');
   const { profile } = useAuthStore();
   const { couple, partner } = useCoupleStore();
   const { loadRoom, subscribeToRoom, unsubscribeFromRoom } = useRoomStore();
@@ -95,6 +100,22 @@ export default function Render3DScreen() {
               );
             })}
           </View>
+        </Card>
+
+        <Card>
+          <Text style={styles.sectionTitle}>Avatar Studio</Text>
+          <Text style={styles.subtitle}>
+            Preview a TRELLIS Studio 3D model (.glb) or a Live2D Forge portrait (.k2d) in your browser.
+            Your file stays on this device. Portrait motion requires WebGPU.
+          </Text>
+          {canPreview && studioUrl ? (
+            <Button title="Open Avatar Studio" style={{ marginTop: Spacing.md }}
+              onPress={() => Linking.openURL(studioUrl).catch(() =>
+                Alert.alert('Unable to open Avatar Studio', 'Check the studio address and try again.'))}
+            />
+          ) : (
+            <Text style={styles.subtitle}>Preview is available in the LoveVerse web app. This build has no studio address configured.</Text>
+          )}
         </Card>
 
         <UnrealRenderLauncher coupleId={couple?.id} userId={profile?.id} />

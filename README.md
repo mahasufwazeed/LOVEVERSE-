@@ -100,3 +100,25 @@ eas build -p android --profile preview
 ```
 
 The build will output a direct download link for the standalone `.apk`.
+
+## Avatar Studio
+
+Use **3D Render → Open Avatar Studio** on web. On Android, set
+`EXPO_PUBLIC_AVATAR_STUDIO_URL` to the HTTPS address of your hosted
+`/studio/index.html` before building. The native button opens the system browser.
+The viewer reads one local file at a time (64 MiB maximum). Closing the preview
+discards it. Models are not uploaded, shared with a partner or installed as room avatars.
+
+- [TRELLIS Studio](https://github.com/yoslo59/TRELLIS-Studio) — export a self-contained GLB with embedded textures, without Draco or KTX2 compression. Drag to orbit, pinch to zoom and use the slider to change the light. The first embedded animation plays automatically.
+- [Live2D Forge](https://github.com/pengx17/live2d-forge) — build a K2D1 bundle with the Forge CLI. Open the .k2d file in a WebGPU browser over HTTPS or localhost. Move a pointer or finger across the canvas to direct gaze and head pose. Use Flat preview to inspect the original layers without masks or motion. This fallback also opens automatically when WebGPU initialization fails.
+
+Run `npm ci --legacy-peer-deps` then `npm run build:web` and serve the resulting
+`dist` at the origin root. For a standalone preview, run `npm run studio:prepare`
+and `python -m http.server 8080 --bind 127.0.0.1 --directory public`, then visit
+[the local studio](http://localhost:8080/studio/).
+
+The web scripts fetch pinned Git revisions with Git, extract the TRELLIS viewer
+floor and lighting rig, and copy the Forge player, Three.js modules and MIT licenses
+into the generated vendor directory. For offline preparation set TRELLIS_DIR and
+FORGE_DIR to clean local checkouts at the revisions in scripts/prepare-studio.mjs.
+Generation and rigging remain in the respective authoring tools.

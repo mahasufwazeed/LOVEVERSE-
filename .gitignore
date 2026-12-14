@@ -44,3 +44,6 @@ loveverse/*.sln
 loveverse/*.vcxproj
 loveverse/*.opensdf
 loveverse/*.sdf
+
+# Rebuilt from pinned sources by npm run studio:prepare
+/public/studio/vendor/

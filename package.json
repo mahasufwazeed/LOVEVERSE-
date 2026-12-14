@@ -7,6 +7,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "web": "expo start --web",
+    "studio:prepare": "node scripts/prepare-studio.mjs",
+    "prebuild:web": "npm run studio:prepare",
+    "preweb": "npm run studio:prepare",
     "build:web": "expo export -p web",
     "migrate": "node scripts/migrate.js",
     "test": "jest"
