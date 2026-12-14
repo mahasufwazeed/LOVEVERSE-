@@ -1,3 +1,4 @@
+import { pairedActions, partnerPose } from './PartnerMotion';
 import * as THREE from 'three';
 import { CoupleInteraction, CharacterState, InteractionPhase } from '../../types';
 import { AvatarParts } from './AvatarRenderer';
@@ -34,11 +35,7 @@ export class AvatarAnimationController {
   private walkTime: number = 0;
   private heartFired: boolean = false;
 
-  constructor(
-    user: AvatarParts,
-    partner: AvatarParts,
-    roomObjects: RoomObject[] = []
-  ) {
+  constructor(user: AvatarParts, partner: AvatarParts, roomObjects: RoomObject[] = []) {
     this.userParts = user;
     this.partnerParts = partner;
     this.roomObjects = roomObjects;
@@ -48,7 +45,10 @@ export class AvatarAnimationController {
     this.resetToIdle();
   }
 
-  public setFacialControllers(userExpr: FacialExpressionController, partnerExpr: FacialExpressionController) {
+  public setFacialControllers(
+    userExpr: FacialExpressionController,
+    partnerExpr: FacialExpressionController
+  ) {
     this.userExprController = userExpr;
     this.partnerExprController = partnerExpr;
   }
@@ -122,14 +122,88 @@ export class AvatarAnimationController {
     if (this.userExprController) this.userExprController.setEyesClosed(false);
     if (this.partnerExprController) this.partnerExprController.setEyesClosed(false);
 
+    if (phase !== 'IDLE' && pairedActions.has(inter)) {
+      const closed = partnerPose(this.userParts, 1, inter, phase, phaseProgress, elapsedTime);
+      partnerPose(this.partnerParts, -1, inter, phase, phaseProgress, elapsedTime);
+      this.userExprController?.setEyesClosed(closed);
+      this.partnerExprController?.setEyesClosed(closed);
+      return;
+    }
+    for (const [index, parts] of [this.userParts, this.partnerParts].entries()) {
+      const fade = 1 - Math.exp(-delta * 12);
+      parts.head.position.lerp(new THREE.Vector3(0, 1.38, 0), fade);
+      parts.hair.rotation.z *= 1 - fade;
+      parts.head.rotation.y *= 1 - fade;
+      for (const side of ['left', 'right'] as const) {
+        parts.elbows[side].rotation.set(-0.19, 0, 0);
+        parts.knees[side].rotation.set(0, 0, 0);
+      }
+      if (phase === 'IDLE') {
+        const breath = Math.sin(elapsedTime * 2.1 + index);
+        parts.torso.scale.y = 1 + 0.015 * breath;
+        parts.torso.rotation.set(0, breath * 0.033, 0);
+        parts.head.rotation.y = (index ? -1 : 1) * (0.21 + 0.16 * Math.sin(elapsedTime * 0.81 + index));
+      }
+    }
+
+    // Keep the pelvis at cushion height and articulate the lower legs independently.
+    if (
+      (phase === 'ACTION' || phase === 'REACTION') &&
+      (inter === 'sit_together' || inter === 'cuddle' || inter === 'sleep_beside')
+    ) {
+      const amount =
+        phase === 'ACTION'
+          ? THREE.MathUtils.smootherstep(phaseProgress, 0, 0.22)
+          : 1 - THREE.MathUtils.smootherstep(phaseProgress, 0, 1);
+      const sleep = inter === 'sleep_beside';
+      const cuddle = inter === 'cuddle';
+      for (const [i, p] of [this.userParts, this.partnerParts].entries()) {
+        const side = i === 0 ? 1 : -1;
+        p.group.rotation.order = 'YXZ';
+        p.group.rotation.set(
+          sleep ? -Math.PI * 0.5 * amount : 0,
+          i === 0 ? anchors.userRotationY : anchors.partnerRotationY,
+          cuddle ? -side * 0.048 * amount : 0
+        );
+        const floorOffset = sleep ? anchors.elevationY + 0.385 : anchors.elevationY - 0.56;
+        p.group.position.y = (floorOffset + 0.006 * Math.sin(elapsedTime * 2)) * amount;
+        p.head.rotation.set(0, cuddle ? side * 0.23 * amount : 0, -side * 0.12 * amount);
+        for (const k of ['left', 'right'] as const) {
+          p.legs[k].rotation.x = sleep ? 0 : -1.52 * amount;
+          p.knees[k].rotation.x = sleep ? 0 : 1.52 * amount;
+          p.arms[k].rotation.set(-0.29 * amount, 0, k === 'left' ? -0.14 : 0.14);
+          p.elbows[k].rotation.x = -0.19 - 0.82 * amount;
+        }
+      }
+      if (cuddle) {
+        pGroup.position.z = anchors.partnerTarget.z - 0.08 * amount;
+        this.partnerParts.arms.left.rotation.set(0.27 * amount, 0, -1.46 * amount);
+        this.partnerParts.elbows.left.rotation.x = -0.29 * amount;
+      }
+      this.userExprController?.setEyesClosed(sleep && amount > 0.7);
+      this.partnerExprController?.setEyesClosed(sleep && amount > 0.7);
+      return;
+    }
+
     switch (phase) {
       case 'TURNING': {
         // Step 1: Smoothly orient avatars towards target anchors or partner
         const targetUserAngle = KinematicsEngine.getAngleToTarget(uGroup.position, anchors.userTarget);
-        const targetPartnerAngle = KinematicsEngine.getAngleToTarget(pGroup.position, anchors.partnerTarget);
+        const targetPartnerAngle = KinematicsEngine.getAngleToTarget(
+          pGroup.position,
+          anchors.partnerTarget
+        );
 
-        uGroup.rotation.y = KinematicsEngine.rotateTowardAngle(uGroup.rotation.y, targetUserAngle, 0.18);
-        pGroup.rotation.y = KinematicsEngine.rotateTowardAngle(pGroup.rotation.y, targetPartnerAngle, 0.18);
+        uGroup.rotation.y = KinematicsEngine.rotateTowardAngle(
+          uGroup.rotation.y,
+          targetUserAngle,
+          0.18
+        );
+        pGroup.rotation.y = KinematicsEngine.rotateTowardAngle(
+          pGroup.rotation.y,
+          targetPartnerAngle,
+          0.18
+        );
 
         // Gentle turn weight shift
         KinematicsEngine.applyLivingIdle(this.userParts, elapsedTime, 0);
@@ -169,8 +243,16 @@ export class AvatarAnimationController {
         pGroup.position.x = THREE.MathUtils.lerp(pGroup.position.x, anchors.partnerTarget.x, 0.2);
         pGroup.position.z = THREE.MathUtils.lerp(pGroup.position.z, anchors.partnerTarget.z, 0.2);
 
-        uGroup.rotation.y = KinematicsEngine.rotateTowardAngle(uGroup.rotation.y, anchors.userRotationY, 0.16);
-        pGroup.rotation.y = KinematicsEngine.rotateTowardAngle(pGroup.rotation.y, anchors.partnerRotationY, 0.16);
+        uGroup.rotation.y = KinematicsEngine.rotateTowardAngle(
+          uGroup.rotation.y,
+          anchors.userRotationY,
+          0.16
+        );
+        pGroup.rotation.y = KinematicsEngine.rotateTowardAngle(
+          pGroup.rotation.y,
+          anchors.partnerRotationY,
+          0.16
+        );
 
         // Soften limbs into resting alignment
         this.resetLimbsToNeutral(this.userParts, 0.2);
@@ -240,7 +322,7 @@ export class AvatarAnimationController {
   }
 
   /**
-   * Executes the coordinated interaction movements for all 10 interactions
+   * One-shot gestures that use the projectile system
    */
   private executeInteractionPhase(inter: CoupleInteraction, progress: number, t: number) {
     const uParts = this.userParts;
@@ -249,177 +331,6 @@ export class AvatarAnimationController {
     const pGroup = pParts.group;
 
     switch (inter) {
-      case 'hug': {
-        // Natural human embrace:
-        // Close couple proximity, arms reach forward & wrap around partner, heads rest on shoulders, gentle rock
-        const embraceProgress = Math.sin(progress * Math.PI);
-
-        // Intimate distance without mesh intersection
-        uGroup.position.x = THREE.MathUtils.lerp(uGroup.position.x, -0.19, 0.12);
-        pGroup.position.x = THREE.MathUtils.lerp(pGroup.position.x, 0.19, 0.12);
-        uGroup.rotation.y = THREE.MathUtils.lerp(uGroup.rotation.y, Math.PI * 0.5, 0.12);
-        pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, -Math.PI * 0.5, 0.12);
-
-        // User wraps arms (left over partner shoulder, right around partner waist)
-        uParts.arms.left.rotation.set(-1.05 * embraceProgress, 0.2 * embraceProgress, 0.75 * embraceProgress);
-        uParts.arms.right.rotation.set(-0.95 * embraceProgress, -0.2 * embraceProgress, -0.75 * embraceProgress);
-
-        // Partner reciprocates embrace warmly
-        pParts.arms.left.rotation.set(-1.05 * embraceProgress, 0.2 * embraceProgress, 0.75 * embraceProgress);
-        pParts.arms.right.rotation.set(-0.95 * embraceProgress, -0.2 * embraceProgress, -0.75 * embraceProgress);
-
-        // Romantic couple rocking sway in unison
-        const sway = Math.sin(t * 2.5) * 0.035;
-        uGroup.rotation.z = sway;
-        pGroup.rotation.z = -sway;
-
-        // Heads rest softly tilted against partner's shoulder
-        uParts.head.rotation.z = 0.15;
-        pParts.head.rotation.z = -0.15;
-
-        // Eyes closed during deep embrace
-        if (progress > 0.25 && progress < 0.85) {
-          if (this.userExprController) this.userExprController.setEyesClosed(true);
-          if (this.partnerExprController) this.partnerExprController.setEyesClosed(true);
-        }
-        break;
-      }
-
-      case 'kiss': {
-        // Coordinated kiss: Close distance, opposite head tilts, leaning in, tender closed eyes
-        uGroup.position.x = THREE.MathUtils.lerp(uGroup.position.x, -0.18, 0.12);
-        pGroup.position.x = THREE.MathUtils.lerp(pGroup.position.x, 0.18, 0.12);
-
-        uGroup.rotation.y = THREE.MathUtils.lerp(uGroup.rotation.y, Math.PI * 0.5, 0.12);
-        pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, -Math.PI * 0.5, 0.12);
-
-        // Opposite head tilts to prevent face clipping
-        uParts.head.rotation.z = -0.18;
-        pParts.head.rotation.z = 0.18;
-        uParts.head.rotation.x = -0.06;
-        pParts.head.rotation.x = 0.06;
-
-        // Hands hold partner's waist and cheeks softly
-        uParts.arms.right.rotation.set(-0.75, -0.15, -0.65);
-        uParts.arms.left.rotation.set(-0.85, 0.2, 0.55);
-        pParts.arms.left.rotation.set(-0.75, 0.15, 0.65);
-        pParts.arms.right.rotation.set(-0.85, -0.2, -0.55);
-
-        // Close eyes during kiss
-        if (progress > 0.2 && progress < 0.85) {
-          if (this.userExprController) this.userExprController.setEyesClosed(true);
-          if (this.partnerExprController) this.partnerExprController.setEyesClosed(true);
-        }
-        break;
-      }
-
-      case 'forehead_kiss': {
-        // Initiator places gentle hands on partner's cheeks, leans in; receiver tilts head back and closes eyes
-        uGroup.position.x = THREE.MathUtils.lerp(uGroup.position.x, -0.2, 0.12);
-        pGroup.position.x = THREE.MathUtils.lerp(pGroup.position.x, 0.2, 0.12);
-        uGroup.rotation.y = THREE.MathUtils.lerp(uGroup.rotation.y, Math.PI * 0.5, 0.12);
-        pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, -Math.PI * 0.5, 0.12);
-
-        // Receiver tilts head back serenely
-        pParts.head.rotation.x = 0.18;
-        pParts.arms.left.rotation.set(-0.35, 0, 0.3);
-        pParts.arms.right.rotation.set(-0.35, 0, -0.3);
-        if (progress > 0.25 && progress < 0.85) {
-          if (this.partnerExprController) this.partnerExprController.setEyesClosed(true);
-        }
-
-        // Initiator leans head down and holds partner's cheeks
-        uParts.head.rotation.x = -0.22;
-        uParts.arms.left.rotation.set(-0.85, 0.1, 0.55);
-        uParts.arms.right.rotation.set(-0.85, -0.1, -0.55);
-        break;
-      }
-
-      case 'cuddle': {
-        // Cozy cuddling at sofa or bed
-        const elev = this.currentAnchors.elevationY || 0.36;
-        uGroup.position.y = THREE.MathUtils.lerp(uGroup.position.y, elev, 0.12);
-        pGroup.position.y = THREE.MathUtils.lerp(pGroup.position.y, elev, 0.12);
-
-        // Sitting posture (knees bent 90 degrees)
-        uParts.legs.left.rotation.x = -Math.PI * 0.45;
-        uParts.legs.right.rotation.x = -Math.PI * 0.45;
-        pParts.legs.left.rotation.x = -Math.PI * 0.45;
-        pParts.legs.right.rotation.x = -Math.PI * 0.45;
-
-        // Lean together warmly
-        uGroup.rotation.z = -0.14;
-        pGroup.rotation.z = 0.08;
-
-        // Partner puts protective arm around user's shoulder
-        pParts.arms.left.rotation.set(-0.55, 0.2, 1.1);
-        pParts.arms.right.rotation.set(-0.25, 0, 0.2);
-
-        // User rests head comfortably on partner's shoulder
-        uParts.head.rotation.z = 0.25;
-        uParts.arms.right.rotation.set(-0.35, 0, -0.45);
-        uParts.arms.left.rotation.set(-0.25, 0, -0.2);
-
-        // Synchronized breathing cycle
-        const breath = Math.sin(t * 2.2) * 0.015;
-        uGroup.position.y += breath;
-        pGroup.position.y += breath;
-        break;
-      }
-
-      case 'hold_hands': {
-        // Aligned side-by-side holding hands with continuous natural micro-swing
-        uGroup.position.x = THREE.MathUtils.lerp(uGroup.position.x, -0.36, 0.12);
-        pGroup.position.x = THREE.MathUtils.lerp(pGroup.position.x, 0.36, 0.12);
-        uGroup.rotation.y = THREE.MathUtils.lerp(uGroup.rotation.y, 0.22, 0.12);
-        pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, -0.22, 0.12);
-
-        // Inner hands connect at center with natural swinging motion
-        const handSwing = Math.sin(t * 2.6) * 0.15;
-        uParts.arms.right.rotation.set(-0.15 + handSwing, 0, -0.55);
-        pParts.arms.left.rotation.set(-0.15 + handSwing, 0, 0.55);
-
-        uParts.arms.left.rotation.set(-0.08 - handSwing * 0.5, 0, -0.08);
-        pParts.arms.right.rotation.set(-0.08 - handSwing * 0.5, 0, 0.08);
-
-        // Affectionate mutual glances
-        uParts.head.rotation.y = 0.3;
-        pParts.head.rotation.y = -0.3;
-        break;
-      }
-
-      case 'dance': {
-        // Coordinated couple slow romantic waltz
-        uGroup.position.x = THREE.MathUtils.lerp(uGroup.position.x, -0.28, 0.12);
-        pGroup.position.x = THREE.MathUtils.lerp(pGroup.position.x, 0.28, 0.12);
-        uGroup.rotation.y = THREE.MathUtils.lerp(uGroup.rotation.y, Math.PI * 0.5, 0.12);
-        pGroup.rotation.y = THREE.MathUtils.lerp(pGroup.rotation.y, -Math.PI * 0.5, 0.12);
-
-        // Rhythmic dance steps and gentle sway
-        const dancePhase = t * 3.2;
-        const step = Math.sin(dancePhase) * 0.14;
-        const bounce = Math.abs(Math.sin(dancePhase)) * 0.04;
-
-        uGroup.position.y = bounce;
-        pGroup.position.y = bounce;
-
-        uGroup.rotation.z = step * 0.5;
-        pGroup.rotation.z = -step * 0.5;
-
-        // Couple ballroom dance frame: left hand raised with right hand, right hand on waist
-        uParts.arms.left.rotation.set(-1.15 + step * 0.5, 0, 0.7);
-        pParts.arms.right.rotation.set(-1.15 - step * 0.5, 0, -0.7);
-
-        uParts.arms.right.rotation.set(-0.75, -0.15, -0.65);
-        pParts.arms.left.rotation.set(-0.85, 0.15, 0.55);
-
-        uParts.legs.left.rotation.x = step * 0.7;
-        uParts.legs.right.rotation.x = -step * 0.7;
-        pParts.legs.left.rotation.x = -step * 0.7;
-        pParts.legs.right.rotation.x = step * 0.7;
-        break;
-      }
-
       case 'blow_kiss': {
         // Initiator blows kiss; 3D heart projectile travels along Bezier curve to partner
         const blowCycle = Math.sin(progress * Math.PI);
@@ -427,8 +338,12 @@ export class AvatarAnimationController {
 
         // Launch 3D flying heart projectile once at peak
         if (!this.heartFired && progress > 0.4 && this.projectileSystem) {
-          const startPos = new THREE.Vector3().copy(uGroup.position).add(new THREE.Vector3(0.12, 1.35, 0.25));
-          const targetPos = new THREE.Vector3().copy(pGroup.position).add(new THREE.Vector3(0, 1.3, 0.15));
+          const startPos = new THREE.Vector3()
+            .copy(uGroup.position)
+            .add(new THREE.Vector3(0.12, 1.35, 0.25));
+          const targetPos = new THREE.Vector3()
+            .copy(pGroup.position)
+            .add(new THREE.Vector3(0, 1.3, 0.15));
           this.projectileSystem.launchHeart(startPos, targetPos, 1.2);
           this.heartFired = true;
         }
@@ -445,50 +360,6 @@ export class AvatarAnimationController {
         uParts.arms.right.rotation.set(-1.25, 0, -0.65 - wave);
         pParts.arms.left.rotation.set(-1.25, 0, 0.65 - wave);
         pParts.arms.right.rotation.set(-1.25, 0, -0.65 + wave);
-        break;
-      }
-
-      case 'sit_together': {
-        // Sit comfortably at sofa anchor
-        const elev = this.currentAnchors.elevationY || 0.36;
-        uGroup.position.y = THREE.MathUtils.lerp(uGroup.position.y, elev, 0.12);
-        pGroup.position.y = THREE.MathUtils.lerp(pGroup.position.y, elev, 0.12);
-
-        uParts.legs.left.rotation.x = -Math.PI * 0.45;
-        uParts.legs.right.rotation.x = -Math.PI * 0.45;
-        pParts.legs.left.rotation.x = -Math.PI * 0.45;
-        pParts.legs.right.rotation.x = -Math.PI * 0.45;
-
-        uParts.arms.left.rotation.set(-0.25, 0, -0.25);
-        uParts.arms.right.rotation.set(-0.25, 0, 0.25);
-        pParts.arms.left.rotation.set(-0.25, 0, -0.25);
-        pParts.arms.right.rotation.set(-0.25, 0, 0.25);
-        break;
-      }
-
-      case 'sleep_beside': {
-        // Sleep on bed mattress: Lie down horizontally, close eyes, sync breathing
-        const elev = this.currentAnchors.elevationY || 0.42;
-        uGroup.position.y = THREE.MathUtils.lerp(uGroup.position.y, elev, 0.12);
-        pGroup.position.y = THREE.MathUtils.lerp(pGroup.position.y, elev, 0.12);
-
-        uGroup.rotation.x = -Math.PI * 0.48;
-        pGroup.rotation.x = -Math.PI * 0.48;
-
-        // Heads rest toward each other
-        uParts.head.rotation.z = 0.28;
-        pParts.head.rotation.z = -0.28;
-
-        // Arms folded or relaxed over body
-        uParts.arms.right.rotation.set(-0.35, 0, -0.4);
-        pParts.arms.left.rotation.set(-0.35, 0, 0.4);
-
-        if (this.userExprController) this.userExprController.setEyesClosed(true);
-        if (this.partnerExprController) this.partnerExprController.setEyesClosed(true);
-
-        const sleepBreath = Math.sin(t * 1.6) * 0.012;
-        uGroup.position.y += sleepBreath;
-        pGroup.position.y += sleepBreath;
         break;
       }
 

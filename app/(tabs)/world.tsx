@@ -87,7 +87,7 @@ export default function WorldScreen() {
               {partner ? `Together with ${partner.displayName}` : 'Your 3D Bitmoji couple sanctuary'}
             </Text>
           </View>
-          <Badge label={partner ? 'Connected ❤️' : 'Solo Space'} variant={partner ? 'primary' : 'lavender'} />
+          <Badge label={couple?.id==='demo-couple-456' ? 'Local demo' : partner ? 'Connected ❤️' : 'Solo Space'} variant={partner ? 'primary' : 'lavender'} />
         </View>
 
         {/* Advanced 3D Virtual Room Creator & Avatar Engine */}
@@ -95,7 +95,7 @@ export default function WorldScreen() {
           <RoomCreator3D />
         </Card>
 
-        <UnrealRenderLauncher coupleId={couple?.id} userId={profile?.id} />
+
 
         {/* 10 Coordinated Couple Interactions Grid */}
         <View style={styles.sectionHeaderRow}>
@@ -105,7 +105,7 @@ export default function WorldScreen() {
           )}
         </View>
         <Text style={styles.sectionSubtitle}>
-          {partner
+          {couple?.id==='demo-couple-456' ? 'Choose a movement to preview it with Emma.' : partner
             ? `Tap any interaction to trigger live synchronized 3D animations with ${partner.displayName}`
             : 'Tap any interaction to preview coordinated 3D animations & floating hearts'}
         </Text>
@@ -151,7 +151,8 @@ export default function WorldScreen() {
               </Text>
             </Pressable>
           ))}
-        </ScrollView>
+          <UnrealRenderLauncher coupleId={couple?.id} userId={profile?.id} />
+      </ScrollView>
 
         {/* 3D Avatar Customizer Card */}
         <Card style={styles.avatarCard}>

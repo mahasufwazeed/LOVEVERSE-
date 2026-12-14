@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
     width: '100%',
-    maxWidth: 520,
+    maxWidth: 880,
   },
   contentArea: {
     flex: 1,
