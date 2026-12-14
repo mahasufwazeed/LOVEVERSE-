@@ -47,3 +47,7 @@ loveverse/*.sdf
 
 # Rebuilt from pinned sources by npm run studio:prepare
 /public/studio/vendor/
+
+# LoveVerse world server: per-couple world saves and launcher state/logs
+/server/data/
+/.loveverse/

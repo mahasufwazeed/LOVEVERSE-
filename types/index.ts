@@ -6,7 +6,11 @@ export type FacialExpression =
   | 'laughing'
   | 'shy'
   | 'surprised'
-  | 'loving';
+  | 'loving'
+  | 'sleepy'
+  | 'curious'
+  | 'relaxed'
+  | 'playful';
 
 export type CoupleInteraction =
   | 'hug'
@@ -66,6 +70,16 @@ export interface AvatarConfig {
   glasses?: 'none' | 'round' | 'square' | 'sunglasses';
   accessory?: 'none' | 'glasses' | 'flower' | 'crown' | 'hat' | 'beanie' | 'earrings';
   expression?: FacialExpression;
+  // Skinned-character options (engine/avatar). All optional so existing
+  // saved profiles keep loading unchanged.
+  heightCm?: number;
+  build?: 'slim' | 'average' | 'athletic' | 'curvy' | 'broad';
+  eyeShape?: 'almond' | 'round' | 'hooded';
+  lipFullness?: number;
+  facialHair?: 'none' | 'stubble' | 'beard' | 'mustache';
+  makeup?: 'none' | 'natural' | 'glam';
+  footwear?: 'sneakers' | 'boots' | 'flats';
+  jewelry?: 'none' | 'necklace' | 'earrings' | 'both';
 }
 
 export type ProfileLabel = 'him' | 'her' | 'partner';

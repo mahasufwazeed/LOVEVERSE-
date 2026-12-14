@@ -54,7 +54,7 @@ interface CoupleState {
   createSpace: () => Promise<{ code?: string; error?: string }>;
   joinSpace: (code: string) => Promise<{ error?: string }>;
   disconnect: () => Promise<{ error?: string }>;
-  setDemoCouple: () => void;
+  setDemoCouple: (viewer?: 'him' | 'her') => void;
 }
 
 export const useCoupleStore = create<CoupleState>((set, get) => ({
@@ -69,24 +69,45 @@ export const useCoupleStore = create<CoupleState>((set, get) => ({
   isLoading: false,
   error: null,
 
-  setDemoCouple: () => {
-    const demoPartner: UserProfile = {
-      id: 'demo-user-emma',
-      displayName: 'Emma 💕',
-      profileLabel: 'her',
-      publicLoveverseId: 'LV-M4R81X92PL',
-      avatarConfig: {
-        skinColor: '#FDDFB2',
-        hairStyle: 'wavy',
-        hairColor: '#D35400',
-        eyeColor: '#27AE60',
-        shirtColor: '#FF5C8A',
-        pantsColor: '#8E44AD',
-        accessory: 'flower',
-        expression: 'loving',
-      },
-      coupleId: 'demo-couple-456',
-    };
+  setDemoCouple: (viewer: 'him' | 'her' = 'him') => {
+    // The local demo couple (Alex & Emma). Opening the demo as Emma in a second
+    // tab/device joins the same isolated demo space, so both sides are real
+    // clients of the world server.
+    const demoPartner: UserProfile = viewer === 'him'
+      ? {
+          id: 'demo-user-emma',
+          displayName: 'Emma 💕',
+          profileLabel: 'her',
+          publicLoveverseId: 'LV-M4R81X92PL',
+          avatarConfig: {
+            skinColor: '#FDDFB2',
+            hairStyle: 'wavy',
+            hairColor: '#D35400',
+            eyeColor: '#27AE60',
+            shirtColor: '#FF5C8A',
+            pantsColor: '#8E44AD',
+            accessory: 'flower',
+            expression: 'loving',
+          },
+          coupleId: 'demo-couple-456',
+        }
+      : {
+          id: 'user-alex-101',
+          displayName: 'Alex 💙',
+          profileLabel: 'him',
+          publicLoveverseId: 'LV-A7K92MP4TX',
+          avatarConfig: {
+            skinColor: '#FDDFB2',
+            hairStyle: 'short',
+            hairColor: '#4A2B11',
+            eyeColor: '#3E2723',
+            shirtColor: '#4A90E2',
+            pantsColor: '#2C3E50',
+            accessory: 'none',
+            expression: 'happy',
+          },
+          coupleId: 'demo-couple-456',
+        };
 
     set({
       couple: {

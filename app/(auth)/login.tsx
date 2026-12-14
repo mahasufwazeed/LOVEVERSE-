@@ -94,7 +94,13 @@ export default function LoginScreen() {
           {!isSupabaseConfigured && (
             <Button title="Preview Our World • Alex & Emma" onPress={()=>{
               loginAsUser('him');
-              useCoupleStore.getState().setDemoCouple();
+              useCoupleStore.getState().setDemoCouple('him');
+            }} />
+          )}
+          {!isSupabaseConfigured && (
+            <Button title="Join the demo as Emma (second device or tab)" variant="outline" style={{ marginTop: Spacing.xs }} onPress={()=>{
+              loginAsUser('her');
+              useCoupleStore.getState().setDemoCouple('her');
             }} />
           )}
           <Text style={styles.demoSubtitle}>
