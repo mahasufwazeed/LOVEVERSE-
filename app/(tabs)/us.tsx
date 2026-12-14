@@ -7,79 +7,65 @@ import {
   Alert,
   Modal,
   TextInput,
-  Pressable,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
+import { Colors, Radii, Spacing } from '../../constants/theme';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useAuthStore } from '../../stores/authStore';
 import { useCoupleStore } from '../../stores/coupleStore';
-import { SharedMemory } from '../../types';
+import { localDay, milestone, timeline, validDay } from '../../lib/story';
+import { useStory } from '../../services/useStory';
 
 export default function UsScreen() {
-  const { profile, signOut, updateProfile } = useAuthStore();
+  const user = useAuthStore((state) => state.profile?.id ?? '');
+  const space = useCoupleStore((state) => state.couple?.id ?? '');
+  return <Story key={user + ':' + space} user={user} space={space} />;
+}
+
+function Story({ user, space }: { user: string; space: string }) {
+  const { profile, signOut } = useAuthStore();
   const { couple, partner, disconnect } = useCoupleStore();
-
-  const [anniversary, setAnniversary] = useState(
-    profile?.anniversaryDate || '2024-02-14'
-  );
-  const [memories, setMemories] = useState<SharedMemory[]>([
-    {
-      id: '1',
-      coupleId: couple?.id || 'default',
-      creatorId: profile?.id || 'me',
-      title: 'The Day We Met ❤️',
-      description: 'The unforgettable day when everything in our lives changed forever.',
-      memoryDate: '2024-02-14',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: '2',
-      coupleId: couple?.id || 'default',
-      creatorId: profile?.id || 'me',
-      title: 'Our First Roadtrip 🚗',
-      description: 'Singing songs with the windows down under the starry evening sky.',
-      memoryDate: '2024-06-21',
-      createdAt: new Date().toISOString(),
-    },
-  ]);
-
+  const { items, enabled, local, saving, status, refresh, add } = useStory(user, space);
+  const [today, setToday] = useState(() => localDay());
+  React.useEffect(() => {
+    const timer = setInterval(() => setToday(localDay()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const [query, setQuery] = useState('');
   const [isMemoryModalOpen, setIsMemoryModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
+  const [newDate, setNewDate] = useState(today);
+  const [error, setError] = useState('');
+  const anniversary = couple?.anniversaryDate || profile?.anniversaryDate;
+  const start = anniversary || items[items.length - 1]?.memoryDate;
+  const counter = start && milestone(start, today);
+  const memories = query.trim() ? timeline(items, query) : items;
 
-  // Days Together Calculation
-  const calculateDaysTogether = () => {
-    try {
-      const start = new Date(anniversary).getTime();
-      const now = new Date().getTime();
-      const diffMs = Math.max(0, now - start);
-      const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-      return days;
-    } catch {
-      return 0;
+  const handleAddMemory = async () => {
+    if (!newTitle.trim()) return setError('Give your memory a title.');
+    if (!validDay(newDate.trim(), localDay())) {
+      return setError('Enter a real date in YYYY-MM-DD format, today or earlier.');
     }
-  };
-
-  const daysTogether = calculateDaysTogether();
-
-  const handleAddMemory = () => {
-    if (!newTitle.trim()) return;
-    const item: SharedMemory = {
-      id: 'mem-' + Date.now(),
-      coupleId: couple?.id || '',
-      creatorId: profile?.id || '',
-      title: newTitle.trim(),
-      description: newDesc.trim(),
-      memoryDate: newDate,
-      createdAt: new Date().toISOString(),
-    };
-    setMemories([item, ...memories]);
-    setNewTitle('');
-    setNewDesc('');
-    setIsMemoryModalOpen(false);
+    try {
+      if (
+        await add({
+          title: newTitle.trim(),
+          description: newDesc.trim(),
+          memoryDate: newDate.trim(),
+        })
+      ) {
+        setQuery('');
+        setIsMemoryModalOpen(false);
+      } else {
+        setError('Timeline unavailable. Close this window and retry.');
+      }
+    } catch {
+      setError('Could not save this memory. Please try again.');
+    }
   };
 
   const handleDisconnect = () => {
@@ -111,11 +97,29 @@ export default function UsScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Days Together Hero Card */}
         <Card style={styles.heroCard}>
-          <Text style={styles.heroSub}>WE HAVE BEEN TOGETHER FOR</Text>
-          <Text style={styles.heroDays}>{daysTogether}</Text>
-          <Text style={styles.heroUnit}>DAYS OF LOVE</Text>
-          <View style={styles.heroDivider} />
-          <Text style={styles.heroAnniversary}>Since {anniversary}</Text>
+          {counter ? (
+            <>
+              <Text style={styles.heroSub}>
+                {anniversary ? 'DAYS TOGETHER' : 'DAYS SINCE OUR FIRST MEMORY'}
+              </Text>
+              <Text style={styles.heroDays}>{counter.days}</Text>
+              <Text style={styles.heroAnniversary}>Since {start}</Text>
+              <View style={styles.heroDivider} />
+              <Text style={styles.heroUnit}>
+                {counter.remaining === 0
+                  ? 'Happy anniversary! ❤️'
+                  : counter.remaining +
+                    (counter.remaining === 1 ? ' day' : ' days') +
+                    ' until the next anniversary'}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.heroUnit}>
+              {enabled
+                ? 'Your first memory starts the countdown ❤️'
+                : 'Connect with your partner to start your story.'}
+            </Text>
+          )}
         </Card>
 
         {/* Couple Partner Cards */}
@@ -140,52 +144,75 @@ export default function UsScreen() {
           </Card>
         </View>
 
-        {/* Relationship Stats */}
-        <Text style={styles.sectionTitle}>Love Milestones & Affection</Text>
-        <View style={styles.statsGrid}>
-          <Card variant="soft" style={styles.statCard}>
-            <Text style={styles.statNumber}>142</Text>
-            <Text style={styles.statLabel}>Hugs Given 🫂</Text>
-          </Card>
-          <Card variant="soft" style={styles.statCard}>
-            <Text style={styles.statNumber}>89</Text>
-            <Text style={styles.statLabel}>Kisses Shared 💋</Text>
-          </Card>
-          <Card variant="soft" style={styles.statCard}>
-            <Text style={styles.statNumber}>24</Text>
-            <Text style={styles.statLabel}>Games Played 🎮</Text>
-          </Card>
-          <Card variant="soft" style={styles.statCard}>
-            <Text style={styles.statNumber}>16</Text>
-            <Text style={styles.statLabel}>Movie Nights 🍿</Text>
-          </Card>
-        </View>
-
-        {/* Shared Memories Timeline */}
         <View style={styles.memoriesHeader}>
-          <Text style={styles.sectionTitle}>Shared Memories</Text>
+          <Text style={styles.sectionTitle}>
+            {local ? 'My memories' : 'Shared memories'} ({items.length})
+          </Text>
           <Button
-            title="+ Add Memory"
+            title="+ Add"
             size="sm"
             variant="outline"
-            onPress={() => setIsMemoryModalOpen(true)}
+            disabled={!enabled || status !== 'ready'}
+            onPress={() => {
+              setNewTitle('');
+              setNewDesc('');
+              setNewDate(localDay());
+              setError('');
+              setIsMemoryModalOpen(true);
+            }}
           />
         </View>
-
+        {local && (
+          <Text style={styles.memoryDesc}>Demo memories stay on this device for this account.</Text>
+        )}
+        {enabled && status === 'loading' && <Text>Loading memories…</Text>}
+        {enabled && status === 'error' && (
+          <Text accessibilityRole="alert" style={{ color: Colors.danger }}>
+            Unable to load the latest memories.
+          </Text>
+        )}
+        {enabled && (!local || status === 'error') && (
+          <Button
+            title={status === 'error' ? 'Retry' : 'Refresh timeline'}
+            size="sm"
+            variant="ghost"
+            onPress={refresh}
+          />
+        )}
+        {items.length > 0 && (
+          <TextInput
+            accessibilityLabel="Search memories"
+            placeholder="Search by title, note or date"
+            placeholderTextColor={Colors.textMuted}
+            value={query}
+            onChangeText={setQuery}
+            style={styles.modalInput}
+            clearButtonMode="while-editing"
+          />
+        )}
+        {status === 'ready' && !memories.length && (
+          <Card variant="soft">
+            <Text style={styles.memoryDesc}>
+              {items.length
+                ? 'No matching memories.'
+                : 'Tap + Add to save a moment you want to remember.'}
+            </Text>
+          </Card>
+        )}
         {memories.map((mem) => (
           <Card key={mem.id} style={styles.memoryCard}>
             <View style={styles.memoryHeader}>
               <Text style={styles.memoryTitle}>{mem.title}</Text>
               <Text style={styles.memoryDate}>{mem.memoryDate}</Text>
             </View>
-            {mem.description ? (
-              <Text style={styles.memoryDesc}>{mem.description}</Text>
-            ) : null}
+            {mem.description ? <Text style={styles.memoryDesc}>{mem.description}</Text> : null}
           </Card>
         ))}
 
         {/* Space Settings & Account Actions */}
-        <Text style={[styles.sectionTitle, { marginTop: Spacing.lg }]}>Space & Account Settings</Text>
+        <Text style={[styles.sectionTitle, { marginTop: Spacing.lg }]}>
+          Space & Account Settings
+        </Text>
         <Card style={styles.settingsCard}>
           {couple && (
             <Button
@@ -196,57 +223,79 @@ export default function UsScreen() {
               onPress={handleDisconnect}
             />
           )}
-          <Button
-            title="Sign Out of LoveVerse"
-            variant="ghost"
-            onPress={signOut}
-          />
+          <Button title="Sign Out of LoveVerse" variant="ghost" onPress={signOut} />
         </Card>
       </ScrollView>
 
       {/* Add Memory Modal */}
-      <Modal visible={isMemoryModalOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add a Shared Memory ❤️</Text>
-            <TextInput
-              placeholder="Memory Title (e.g. Our First Kiss)"
-              placeholderTextColor={Colors.textMuted}
-              value={newTitle}
-              onChangeText={setNewTitle}
-              style={styles.modalInput}
-            />
-            <TextInput
-              placeholder="Memory Date (YYYY-MM-DD)"
-              placeholderTextColor={Colors.textMuted}
-              value={newDate}
-              onChangeText={setNewDate}
-              style={styles.modalInput}
-            />
-            <TextInput
-              placeholder="Description or feelings..."
-              placeholderTextColor={Colors.textMuted}
-              value={newDesc}
-              onChangeText={setNewDesc}
-              multiline
-              numberOfLines={3}
-              style={[styles.modalInput, { height: 80 }]}
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: Spacing.sm }}>
-              <Button
-                title="Cancel"
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => setIsMemoryModalOpen(false)}
+      <Modal
+        visible={isMemoryModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => !saving && setIsMemoryModalOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <ScrollView
+            contentContainerStyle={styles.modalOverlay}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Add a memory ❤️</Text>
+              <TextInput
+                placeholder="Memory Title (e.g. Our First Kiss)"
+                placeholderTextColor={Colors.textMuted}
+                maxLength={100}
+                editable={!saving}
+                value={newTitle}
+                onChangeText={setNewTitle}
+                style={styles.modalInput}
               />
-              <Button
-                title="Save Memory"
-                style={{ flex: 1 }}
-                onPress={handleAddMemory}
+              <TextInput
+                placeholder="Memory Date (YYYY-MM-DD)"
+                placeholderTextColor={Colors.textMuted}
+                editable={!saving}
+                value={newDate}
+                onChangeText={setNewDate}
+                style={styles.modalInput}
               />
+              <TextInput
+                placeholder="Description or feelings..."
+                placeholderTextColor={Colors.textMuted}
+                maxLength={2000}
+                editable={!saving}
+                value={newDesc}
+                onChangeText={setNewDesc}
+                multiline
+                numberOfLines={3}
+                style={[styles.modalInput, { height: 80 }]}
+              />
+              {!!error && (
+                <Text accessibilityRole="alert" style={{ color: Colors.danger }}>
+                  {error}
+                </Text>
+              )}
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: Spacing.sm }}>
+                <Button
+                  title="Cancel"
+                  disabled={saving}
+                  variant="outline"
+                  style={{ flex: 1 }}
+                  onPress={() => setIsMemoryModalOpen(false)}
+                />
+                <Button
+                  title="Save"
+                  loading={saving}
+                  disabled={saving}
+                  style={{ flex: 1 }}
+                  onPress={handleAddMemory}
+                />
+              </View>
             </View>
-          </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -341,27 +390,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.textDark,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  statCard: {
-    width: '48%',
-    alignItems: 'center',
-    paddingVertical: Spacing.md,
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: Colors.deepPurple,
-  },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
   memoriesHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -379,6 +407,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   memoryTitle: {
+    flex: 1,
     fontSize: 15,
     fontWeight: '700',
     color: Colors.textDark,
@@ -396,7 +425,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   modalOverlay: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: Colors.overlay,
     justifyContent: 'center',
     padding: Spacing.lg,
