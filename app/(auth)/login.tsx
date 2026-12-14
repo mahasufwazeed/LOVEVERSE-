@@ -1,3 +1,5 @@
+import {useCoupleStore} from '../../stores/coupleStore';
+import {isSupabaseConfigured} from '../../lib/supabase';
 import React, { useState } from 'react';
 import {
   View,
@@ -89,6 +91,12 @@ export default function LoginScreen() {
             <Text style={styles.dividerText}>OR QUICK SIGN IN</Text>
             <View style={styles.dividerLine} />
           </View>
+          {!isSupabaseConfigured && (
+            <Button title="Preview Our World • Alex & Emma" onPress={()=>{
+              loginAsUser('him');
+              useCoupleStore.getState().setDemoCouple();
+            }} />
+          )}
           <Text style={styles.demoSubtitle}>
             Select a test account to experience the Him & Her Unique ID pairing flow instantly:
           </Text>
