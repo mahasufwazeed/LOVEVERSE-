@@ -1,3 +1,4 @@
+import {dressWindow,addRoomLight,floorGrain} from './RoomAtmosphere';
 import React, { useRef, useEffect, useState } from 'react';
 import {
   View,
@@ -55,20 +56,20 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
   } = useRoomStore();
 
   const { profile } = useAuthStore();
-  const { partner } = useCoupleStore();
+  const { partner, couple } = useCoupleStore();
   const { currentInteraction, interactionTimestamp, myExpression, partnerExpression } = useWorldStore();
 
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeCatalogCategory, setActiveCatalogCategory] = useState<string>('bedroom');
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('isometric');
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('front');
 
   // Three.js References
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const cameraControllerRef = useRef<RoomCameraController>(new RoomCameraController('isometric'));
+  const cameraControllerRef = useRef<RoomCameraController>(new RoomCameraController('front'));
   const animFrameRef = useRef<number | null>(null);
   const furnitureGroupRef = useRef<THREE.Group | null>(null);
   const gridHelperRef = useRef<THREE.GridHelper | null>(null);
@@ -137,6 +138,8 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     if (floorMatRef.current && room.floorMaterial) {
       const floorColor = FLOOR_COLORS[room.floorMaterial] || FLOOR_COLORS.hardwood_oak;
       floorMatRef.current.color.set(floorColor);
+      floorMatRef.current.map=room.floorMaterial.startsWith('hardwood')?floorMatRef.current.userData.boards:null;
+      floorMatRef.current.needsUpdate=true;
     }
   }, [room.floorMaterial]);
 
@@ -166,6 +169,7 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
       rainy_window: 0x6c757d,
     };
     if (skyMatRef.current) {
+      windowFrameRef.current?.userData.rebuild?.();
       skyMatRef.current.color.set(sceneryColors[room.windowScenery] || 0xffaa66);
     }
   }, [room.windowScenery]);
@@ -208,6 +212,7 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     room.objects.forEach((obj) => {
       const isSelected = mode === 'edit' && obj.id === selectedObjectId;
       const mesh = FurnitureMeshBuilder.buildFurniture(obj, isSelected);
+      mesh.traverse(n=>{if(n instanceof THREE.Mesh){n.castShadow=true;n.receiveShadow=true}});
       group.add(mesh);
     });
 
@@ -259,7 +264,16 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     scene.add(ambientLight);
 
     const dirLight = new THREE.DirectionalLight(lightCfg.dir, lightCfg.dirInt);
-    dirLight.position.set(5, 9, 6);
+    dirLight.position.set(-4, 6, 3);
+    if(Platform.OS==='web'){
+      renderer.shadowMap.enabled=true;
+      renderer.shadowMap.type=THREE.PCFShadowMap;
+      dirLight.castShadow=true;
+      dirLight.shadow.normalBias=.015;
+      dirLight.shadow.bias=-.0004;
+      dirLight.shadow.mapSize.set(1024,1024);
+      Object.assign(dirLight.shadow.camera,{left:-4,right:4,bottom:-4,top:4});
+    }
     dirLightRef.current = dirLight;
     scene.add(dirLight);
 
@@ -271,6 +285,9 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     // 1. Floor & Walls
     const floorColor = FLOOR_COLORS[room.floorMaterial] || FLOOR_COLORS.hardwood_oak;
     const floorMat = new THREE.MeshLambertMaterial({ color: floorColor });
+    const boards=floorGrain();
+    floorMat.userData.boards=boards;
+    floorMat.map=room.floorMaterial.startsWith('hardwood')?boards:null;
     floorMatRef.current = floorMat;
 
     const floor = new THREE.Mesh(
@@ -337,6 +354,15 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     sky.position.set(0, 2.0, -room.dimensions.depth / 2 + 0.16);
     windowSkyRef.current = sky;
     scene.add(windowFrame, sky);
+    const rebuildWindow=()=>{
+      for(const child of [...windowFrame.children]){
+        windowFrame.remove(child);
+        if (child instanceof THREE.Mesh){child.geometry.dispose();child.material.dispose()}
+      }
+      dressWindow(windowFrame,useRoomStore.getState().room.windowScenery==='city_sunset');
+    };
+    rebuildWindow();
+    windowFrame.userData.rebuild=rebuildWindow;
 
     // 2. Furniture Container
     const furnitureGroup = new THREE.Group();
@@ -380,6 +406,13 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     partnerAvatar.group.position.set(0.5, 0, 0.4);
 
     scene.add(myAvatar.group, partnerAvatar.group);
+    scene.traverse(node=>{
+      if(node instanceof THREE.Mesh){
+        node.receiveShadow=true;
+        node.castShadow=node!==floor && node!==leftWall && node!==backWall;
+      }
+    });
+    const contact=addRoomLight(scene,[myAvatar.group,partnerAvatar.group]);
 
     // 3D Flying Heart Projectile System
     const projSystem = new ProjectileHearts3D(scene);
@@ -417,9 +450,14 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
 
       // Update Camera
       if (cameraRef.current) {
-        cameraControllerRef.current.updateCamera(cameraRef.current);
+        cameraControllerRef.current.updateCamera(cameraRef.current,delta);
+        if(animController.getPhase()!=='IDLE'){
+          const center=myAvatar.group.position.clone().lerp(partnerAvatar.group.position,.5);
+          cameraControllerRef.current.track(center,elapsed,delta);
+        }
       }
 
+      contact();
       renderer.render(scene, camera);
 
       if (typeof (gl as any).endFrameEXP === 'function') {
@@ -434,6 +472,15 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
     return () => {
       if (animFrameRef.current) {
         cancelAnimationFrame(animFrameRef.current);
+        dirLightRef.current?.shadow.dispose();
+        floorMatRef.current?.userData.boards?.dispose();
+        sceneRef.current?.traverse(node=>{
+          if(node instanceof THREE.Mesh){
+            node.geometry.dispose();
+            for(const m of [node.material].flat())m.dispose();
+          }
+        });
+        rendererRef.current?.dispose();
       }
     };
   }, []);
@@ -537,7 +584,7 @@ export function RoomCreator3D({ onOpenWatchParty, onOpenPhotoPicker }: RoomCreat
           <View style={styles.topBarLeft}>
             <Text style={styles.roomTitle}>{room.name} 🏡</Text>
             <Text style={styles.saveBadge}>
-              {saveStatus === 'saving' ? 'Syncing...' : 'Synced with Partner ❤️'}
+              {couple?.id==='demo-couple-456' ? 'Local preview' : saveStatus === 'saving' ? 'Syncing...' : 'Synced with Partner ❤️'}
             </Text>
           </View>
 

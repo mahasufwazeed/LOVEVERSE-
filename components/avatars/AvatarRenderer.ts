@@ -12,6 +12,8 @@ export interface AvatarParts {
   torso: THREE.Mesh;
   arms: { left: THREE.Group; right: THREE.Group };
   legs: { left: THREE.Group; right: THREE.Group };
+  elbows: { left: THREE.Group; right: THREE.Group };
+  knees: { left: THREE.Group; right: THREE.Group };
   glasses?: THREE.Group;
   accessory?: THREE.Group;
 }
@@ -171,12 +173,21 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
     top.position.y = 0.06;
     hairGroup.add(top);
 
-    const sideGeo = new THREE.CylinderGeometry(0.35, 0.38, 0.45, 16, 1, true, -Math.PI * 0.8, Math.PI * 1.6);
+    const sideGeo = new THREE.CylinderGeometry(
+      0.35,
+      0.38,
+      0.45,
+      16,
+      1,
+      true,
+      -Math.PI * 0.8,
+      Math.PI * 1.6
+    );
     const sides = new THREE.Mesh(sideGeo, hairMat);
     sides.position.set(0, -0.06, -0.02);
     hairGroup.add(sides);
   } else if (style === 'bun') {
-    const topGeo = new THREE.SphereGeometry(0.35, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    const topGeo = new THREE.SphereGeometry(0.35, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.535);
     const top = new THREE.Mesh(topGeo, hairMat);
     top.position.y = 0.06;
     hairGroup.add(top);
@@ -186,7 +197,7 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
     bun.position.set(0, 0.44, -0.1);
     hairGroup.add(bun);
   } else if (style === 'curly') {
-    const baseGeo = new THREE.SphereGeometry(0.36, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    const baseGeo = new THREE.SphereGeometry(0.36, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.535);
     const base = new THREE.Mesh(baseGeo, hairMat);
     base.position.y = 0.06;
     hairGroup.add(base);
@@ -199,7 +210,7 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
       hairGroup.add(curl);
     }
   } else if (style === 'spiky') {
-    const baseGeo = new THREE.SphereGeometry(0.35, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    const baseGeo = new THREE.SphereGeometry(0.35, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.535);
     const base = new THREE.Mesh(baseGeo, hairMat);
     base.position.y = 0.06;
     hairGroup.add(base);
@@ -211,7 +222,7 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
       hairGroup.add(spike);
     }
   } else if (style === 'long' || style === 'wavy') {
-    const baseGeo = new THREE.SphereGeometry(0.35, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    const baseGeo = new THREE.SphereGeometry(0.35, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.535);
     const base = new THREE.Mesh(baseGeo, hairMat);
     base.position.y = 0.06;
     hairGroup.add(base);
@@ -233,7 +244,66 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
     shortHair.position.y = 0.06;
     hairGroup.add(shortHair);
   }
+  // Sweep the fringe above the eyes and layer individual locks around the crown.
+  hairGroup.position.y = 0.144;
+  if (style === 'afro') hairGroup.position.set(0, 0.17, -0.12);
+  const oval = (
+    parent: THREE.Object3D,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number
+  ) => {
+    const part = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mat);
+    part.position.set(x, y, z);
+    part.scale.set(rx, ry, rz);
+    parent.add(part);
+    return part;
+  };
+  if (style === 'short' || style === 'wavy' || style === 'long') {
+    for (let i = 0; i < 13; i++) {
+      const a = (i * Math.PI * 2) / 13;
+      const front = Math.max(0, Math.sin(a));
+      const lock = oval(
+        hairGroup,
+        hairMat,
+        0.254 * Math.cos(a),
+        0.045 + front * 0.122,
+        0.236 * Math.sin(a),
+        0.113,
+        0.139 + 0.025 * Math.cos(3 * a),
+        0.105
+      );
+      lock.rotation.z = 0.4 * Math.cos(a) + 0.32;
+    }
+    if (style !== 'short') {
+      for (let j = -2; j <= 2; j++)
+        oval(hairGroup, hairMat, 0.122 * j, -0.18, -0.232 + 0.019 * j * j, 0.122, 0.406, 0.119);
+    }
+  }
+  if (style === 'short' || style === 'wavy' || style === 'long') {
+    for (let j = -2; j <= 2; j++) {
+      const sweep = oval(
+        hairGroup,
+        hairMat,
+        j * 0.098,
+        0.102 + 0.021 * j,
+        0.25 - 0.019 * j * j,
+        0.115,
+        0.086,
+        0.084
+      );
+      sweep.rotation.z = 0.45;
+    }
+  }
   headGroup.add(hairGroup);
+  for (const side of [-1, 1]) oval(headGroup, skinMat, side * 0.305, -0.038, 0, 0.058, 0.083, 0.052);
+  headGroup.scale.setScalar(0.86);
+  leftBrow.position.z = rightBrow.position.z = 0.306;
+  eyesGroup.left.position.z = eyesGroup.right.position.z = 0.302;
 
   // 9. Glasses (if selected)
   let glassesGroup: THREE.Group | undefined;
@@ -256,7 +326,11 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
     glassesGroup.add(bridge);
 
     if (config.glasses === 'sunglasses') {
-      const tintMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.85 });
+      const tintMat = new THREE.MeshBasicMaterial({
+        color: 0x111111,
+        transparent: true,
+        opacity: 0.85,
+      });
       const lensL = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), tintMat);
       lensL.position.set(-0.12, 0.03, 0.31);
       glassesGroup.add(lensL);
@@ -272,59 +346,53 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
   const isFem = config.genderPresentation === 'feminine' || config.bodyType === 'feminine';
   const torsoWidthTop = isFem ? 0.2 : 0.24;
   const torsoWidthBot = isFem ? 0.24 : 0.22;
-  const torsoGeo = new THREE.CylinderGeometry(torsoWidthTop, torsoWidthBot, 0.54, 16);
+  const torsoGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0, -0.27),
+      new THREE.Vector2(torsoWidthBot, -0.27),
+      new THREE.Vector2(torsoWidthBot + 0.015, -0.215),
+      new THREE.Vector2(0.207, -0.09),
+      new THREE.Vector2(torsoWidthTop + 0.022, 0.13),
+      new THREE.Vector2(0.193, 0.245),
+      new THREE.Vector2(0, 0.26),
+    ],
+    24
+  );
   const torso = new THREE.Mesh(torsoGeo, shirtMat);
   torso.position.y = 0.92;
   avatarGroup.add(torso);
 
-  // 11. Articulated Limbs
-  // Left & Right Arms
-  const armGeo = new THREE.CylinderGeometry(0.065, 0.06, 0.44, 12);
-  armGeo.translate(0, -0.22, 0);
-
-  const leftArmGroup = new THREE.Group();
-  leftArmGroup.position.set(-0.3, 1.14, 0);
-  const leftArmMesh = new THREE.Mesh(armGeo, shirtMat);
-  leftArmGroup.add(leftArmMesh);
-  // Hand
-  const handGeo = new THREE.SphereGeometry(0.06, 10, 10);
-  const leftHand = new THREE.Mesh(handGeo, skinMat);
-  leftHand.position.y = -0.46;
-  leftArmGroup.add(leftHand);
-  avatarGroup.add(leftArmGroup);
-
-  const rightArmGroup = new THREE.Group();
-  rightArmGroup.position.set(0.3, 1.14, 0);
-  const rightArmMesh = new THREE.Mesh(armGeo, shirtMat);
-  rightArmGroup.add(rightArmMesh);
-  const rightHand = new THREE.Mesh(handGeo, skinMat);
-  rightHand.position.y = -0.46;
-  rightArmGroup.add(rightHand);
-  avatarGroup.add(rightArmGroup);
-
-  // Left & Right Legs
-  const legGeo = new THREE.CylinderGeometry(0.08, 0.07, 0.56, 12);
-  legGeo.translate(0, -0.28, 0);
-
-  const leftLegGroup = new THREE.Group();
-  leftLegGroup.position.set(-0.12, 0.65, 0);
-  const leftLegMesh = new THREE.Mesh(legGeo, pantsMat);
-  leftLegGroup.add(leftLegMesh);
-  // Shoe
-  const shoeGeo = new THREE.BoxGeometry(0.12, 0.08, 0.18);
-  const leftShoe = new THREE.Mesh(shoeGeo, shoesMat);
-  leftShoe.position.set(0, -0.58, 0.04);
-  leftLegGroup.add(leftShoe);
-  avatarGroup.add(leftLegGroup);
-
-  const rightLegGroup = new THREE.Group();
-  rightLegGroup.position.set(0.12, 0.65, 0);
-  const rightLegMesh = new THREE.Mesh(legGeo, pantsMat);
-  rightLegGroup.add(rightLegMesh);
-  const rightShoe = new THREE.Mesh(shoeGeo, shoesMat);
-  rightShoe.position.set(0, -0.58, 0.04);
-  rightLegGroup.add(rightShoe);
-  avatarGroup.add(rightLegGroup);
+  // Build limbs about actual shoulder, elbow, hip and knee pivots.
+  const trim = new THREE.MeshLambertMaterial({ color: 0xffe8c5 });
+  torso.scale.z = 0.79;
+  oval(avatarGroup, shirtMat, 0, 1.105, 0, 0.29, 0.123, 0.18);
+  oval(avatarGroup, trim, 0, 1.157, 0, 0.211, 0.064, 0.18);
+  for (let j = 0; j < 3; j++)
+    oval(avatarGroup, trim, 0, 1.044 - j * 0.1, 0.201 - j * 0.014, 0.016, 0.016, 0.012);
+  const joint = (parent: THREE.Group, x: number, y: number) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, 0);
+    parent.add(g);
+    return g;
+  };
+  function limb(side: number) {
+    const arm = joint(avatarGroup, side * 0.268, 1.105);
+    oval(arm, shirtMat, 0, -0.105, 0, 0.097, 0.19, 0.096);
+    const elbow = joint(arm, 0, -0.255);
+    oval(elbow, shirtMat, 0, -0.075, 0, 0.077, 0.155, 0.077);
+    oval(elbow, trim, 0, -0.177, 0, 0.074, 0.037, 0.074);
+    oval(elbow, skinMat, 0, -0.255, 0, 0.064, 0.089, 0.073);
+    oval(elbow, skinMat, -side * 0.043, -0.24, 0.05, 0.033, 0.052, 0.033);
+    const leg = joint(avatarGroup, side * 0.114, 0.665);
+    oval(leg, pantsMat, 0, -0.126, 0, 0.113, 0.221, 0.121);
+    const knee = joint(leg, 0, -0.29);
+    oval(knee, pantsMat, 0, -0.111, 0, 0.094, 0.204, 0.098);
+    oval(knee, shoesMat, 0, -0.285, 0.042, 0.106, 0.085, 0.162);
+    oval(knee, trim, 0, -0.332, 0.042, 0.109, 0.043, 0.166);
+    return { arm, elbow, leg, knee };
+  }
+  const l = limb(-1),
+    r = limb(1);
 
   return {
     group: avatarGroup,
@@ -335,8 +403,10 @@ export function createBitmojiAvatar(config: AvatarConfig, isPartner: boolean = f
     mouth,
     cheeks: { left: cheekL, right: cheekR },
     torso,
-    arms: { left: leftArmGroup, right: rightArmGroup },
-    legs: { left: leftLegGroup, right: rightLegGroup },
+    arms: { left: l.arm, right: r.arm },
+    elbows: { left: l.elbow, right: r.elbow },
+    knees: { left: l.knee, right: r.knee },
+    legs: { left: l.leg, right: r.leg },
     glasses: glassesGroup,
   };
 }

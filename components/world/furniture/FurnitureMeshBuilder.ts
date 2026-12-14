@@ -167,6 +167,11 @@ export class FurnitureMeshBuilder {
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.02, 32), mat);
     rug.position.y = 0.01;
     group.add(rug);
+    const edging=new THREE.MeshBasicMaterial({color:0xffe1ba});
+    for(const radius of [1.01,1.085]){
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(radius,.012,5,64),edging);
+      rim.rotation.x=Math.PI/2;rim.position.y=.023;group.add(rim);
+    }
   }
 
   private static buildTableLamp(group: THREE.Group, shadeColor: number) {

@@ -37,8 +37,8 @@ export class RoomCameraController {
         break;
       case 'front':
         this.targetTheta = 0;
-        this.targetPhi = Math.PI / 3.2;
-        this.targetDistance = 5.8;
+        this.targetPhi = 1.38;
+        this.targetDistance = 3.86;
         this.lookTarget.set(0, 0.9, 0.2);
         break;
       case 'top_down':
@@ -48,9 +48,9 @@ export class RoomCameraController {
         this.lookTarget.set(0, 0, 0);
         break;
       case 'couple_focus':
-        this.targetTheta = Math.PI / 7;
-        this.targetPhi = Math.PI / 3.0;
-        this.targetDistance = 4.2;
+        this.targetTheta = 0.15;
+        this.targetPhi = 1.43;
+        this.targetDistance = 3.08;
         if (couplePos) {
           this.lookTarget.set(couplePos.x, 0.95, couplePos.z);
         } else {
@@ -77,21 +77,30 @@ export class RoomCameraController {
     this.targetDistance = 4.6;
   }
 
-  updateCamera(camera: THREE.PerspectiveCamera) {
+  private drift = 0;
+  track(center: THREE.Vector3, elapsed: number, delta: number) {
+    this.lookTarget.set(center.x, 0.97 + center.y * 0.45, center.z);
+    this.drift = THREE.MathUtils.damp(this.drift, 0.18 * Math.sin(elapsed * 0.77), 3, delta);
+  }
+
+  updateCamera(camera: THREE.PerspectiveCamera, delta = 1 / 60) {
+    const blend = 1 - Math.exp(-4.5 * delta);
+    this.drift *= Math.exp(-delta * 1.6);
     // Smooth cinematic lerp toward target
-    this.theta = THREE.MathUtils.lerp(this.theta, this.targetTheta, 0.09);
-    this.phi = THREE.MathUtils.lerp(this.phi, this.targetPhi, 0.09);
-    this.distance = THREE.MathUtils.lerp(this.distance, this.targetDistance, 0.09);
-    this.target.lerp(this.lookTarget, 0.09);
+    this.theta = THREE.MathUtils.lerp(this.theta, this.targetTheta, blend);
+    this.phi = THREE.MathUtils.lerp(this.phi, this.targetPhi, blend);
+    this.distance = THREE.MathUtils.lerp(this.distance, this.targetDistance, blend);
+    this.target.lerp(this.lookTarget, blend);
 
     const sinPhi = Math.sin(this.phi);
     const cosPhi = Math.cos(this.phi);
-    const sinTheta = Math.sin(this.theta);
-    const cosTheta = Math.cos(this.theta);
+    const sinTheta = Math.sin(this.theta + this.drift);
+    const cosTheta = Math.cos(this.theta + this.drift);
 
-    const x = this.target.x + this.distance * sinPhi * sinTheta;
-    const y = this.target.y + this.distance * cosPhi;
-    const z = this.target.z + this.distance * sinPhi * cosTheta;
+    const distance = Math.max(this.distance, 2.65 / camera.aspect);
+    const x = this.target.x + distance * sinPhi * sinTheta;
+    const y = this.target.y + distance * cosPhi;
+    const z = this.target.z + distance * sinPhi * cosTheta;
 
     camera.position.set(x, y, z);
     camera.lookAt(this.target);

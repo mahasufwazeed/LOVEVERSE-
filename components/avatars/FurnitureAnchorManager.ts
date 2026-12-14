@@ -20,9 +20,7 @@ export class FurnitureAnchorManager {
   ): FurnitureAnchorPair {
     if (interaction === 'sleep_beside') {
       // Find bed in room objects
-      const bed = objects.find(
-        (o) => o.catalogId === 'double_bed' || o.catalogId.includes('bed')
-      );
+      const bed = objects.find((o) => o.catalogId === 'double_bed' || o.catalogId.includes('bed'));
 
       if (bed) {
         const bx = bed.position.x;
@@ -30,8 +28,14 @@ export class FurnitureAnchorManager {
         const rot = bed.rotationY || 0;
 
         // Bed left & right sleeping slots
-        const offsetLeft = new THREE.Vector3(-0.45, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
-        const offsetRight = new THREE.Vector3(0.45, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+        const offsetLeft = new THREE.Vector3(-0.45, 0, 0.88).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          rot
+        );
+        const offsetRight = new THREE.Vector3(0.45, 0, 0.88).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          rot
+        );
 
         return {
           userTarget: new THREE.Vector3(bx + offsetLeft.x, 0, bz + offsetLeft.z),
@@ -57,7 +61,8 @@ export class FurnitureAnchorManager {
     if (interaction === 'sit_together' || interaction === 'cuddle') {
       // Find sofa in room objects
       const sofa = objects.find(
-        (o) => o.catalogId === 'plush_sofa' || o.catalogId.includes('sofa') || o.catalogId.includes('couch')
+        (o) =>
+          o.catalogId === 'plush_sofa' || o.catalogId.includes('sofa') || o.catalogId.includes('couch')
       );
 
       if (sofa) {
@@ -66,19 +71,42 @@ export class FurnitureAnchorManager {
         const rot = sofa.rotationY || 0;
 
         // Sofa left & right cushion slots
-        const offsetL = new THREE.Vector3(-0.35, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
-        const offsetR = new THREE.Vector3(0.35, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+        const offsetL = new THREE.Vector3(-0.35, 0, 0.23).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          rot
+        );
+        const offsetR = new THREE.Vector3(0.35, 0, 0.23).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          rot
+        );
 
         return {
           userTarget: new THREE.Vector3(sx + offsetL.x, 0, sz + offsetL.z),
           partnerTarget: new THREE.Vector3(sx + offsetR.x, 0, sz + offsetR.z),
-          userRotationY: rot + Math.PI, // Facing forward from sofa
-          partnerRotationY: rot + Math.PI,
+          userRotationY: rot, // Facing forward from sofa
+          partnerRotationY: rot,
           elevationY: 0.36, // Sofa cushion sitting height
           type: 'sofa',
         };
       }
 
+      // Sit on the front edge of the bed when this room has no sofa.
+      const bed = objects.find((o) => o.catalogId === 'double_bed');
+      if (bed) {
+        const yaw = bed.rotationY || 0;
+        const seat = (x: number) =>
+          new THREE.Vector3(x, 0, 0.93)
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+            .add(new THREE.Vector3(bed.position.x, 0, bed.position.z));
+        return {
+          userTarget: seat(-0.36),
+          partnerTarget: seat(0.36),
+          userRotationY: yaw,
+          partnerRotationY: yaw,
+          elevationY: 0.57,
+          type: 'bed',
+        };
+      }
       // Default cozy couch anchor
       return {
         userTarget: new THREE.Vector3(-0.4, 0, -1.35),
